@@ -28,10 +28,13 @@ namespace Best_Practices
             var dependencyInjection = new ServicesConfiguration();
             // El lanzador local puede aislar las claves de los formularios fuera del repositorio.
             var keyPath = Configuration["Workshop:KeyPath"];
-            if (!string.IsNullOrWhiteSpace(keyPath))
+            if (OperatingSystem.IsWindows() && !string.IsNullOrWhiteSpace(keyPath))
                 services.AddDataProtection()
                     .PersistKeysToFileSystem(new DirectoryInfo(keyPath))
                     .ProtectKeysWithDpapi();
+
+            if (!string.IsNullOrEmpty(Configuration["RENDER"]))
+                services.AddDataProtection().UseEphemeralDataProtectionProvider();
 
             services.AddControllersWithViews();
             dependencyInjection.ConfigureServices(services);
@@ -51,7 +54,9 @@ namespace Best_Practices
                 // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
-            app.UseHttpsRedirection();
+            // Render termina HTTPS en el proxy y entrega HTTP al contenedor.
+            if (string.IsNullOrEmpty(Configuration["RENDER"]))
+                app.UseHttpsRedirection();
             app.UseStaticFiles();
 
             app.UseRouting();

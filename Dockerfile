@@ -1,21 +1,14 @@
-#See https://aka.ms/containerfastmode to understand how Visual Studio uses this Dockerfile to build your images for faster debugging.
-
-FROM mcr.microsoft.com/dotnet/aspnet:3.1 AS base
-WORKDIR /app
-EXPOSE 48102
-
-FROM mcr.microsoft.com/dotnet/sdk:3.1 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY ["BestPractices/Best Practices.csproj", "BestPractices/"]
 RUN dotnet restore "BestPractices/Best Practices.csproj"
-COPY . .
-WORKDIR "/src/BestPractices"
-RUN dotnet build "Best Practices.csproj" -c Release -o /app/build
+COPY BestPractices/ BestPractices/
+RUN dotnet publish "BestPractices/Best Practices.csproj" -c Release --no-restore -o /app/publish
 
-FROM build AS publish
-RUN dotnet publish "Best Practices.csproj" -c Release -o /app/publish
-
-FROM base AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
-COPY --from=publish /app/publish .
-ENTRYPOINT ["dotnet", "Best Practices.dll"]
+COPY --from=build /app/publish .
+USER app
+ENV ASPNETCORE_ENVIRONMENT=Production
+EXPOSE 10000
+ENTRYPOINT ["sh", "-c", "exec dotnet 'Best Practices.dll' --urls http://0.0.0.0:${PORT:-10000}"]
