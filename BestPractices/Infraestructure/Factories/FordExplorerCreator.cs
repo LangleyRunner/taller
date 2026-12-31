@@ -1,21 +1,18 @@
-﻿using Best_Practices.ModelBuilders;
 using Best_Practices.Models;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace Best_Practices.Infraestructure.Factories
 {
-    public class FordExplorerCreator : Creator
+    public sealed class FordExplorerCreator : Creator
     {
-        public override Vehicle Create()
-        {
-            var builder = new CarBuilder();
-            return builder
-                .SetModel("Explorer")
-                .SetColor("Black")
-                .Build();
-        }
+        public FordExplorerCreator(Func<DateTime> clock) : base(clock) { }
+
+        public override string Key => "Explorer";
+
+        public override Vehicle Create() => NewCar()
+            .SetBrand("Ford")
+            .SetModel(Key)
+            .SetColor("Black")
+            .Build();
     }
 }

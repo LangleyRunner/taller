@@ -1,17 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using System;
 
 namespace Best_Practices.Models
 {
     public class Motocycle : Vehicle
     {
-        public override int Tires { get => 2; }
+        public override int Tires => 2;
 
-        public Motocycle(string color, string brand, string model) : base(color,brand,model, 5)
-        {
-
-        }
+        public Motocycle(string color, string brand, string model)
+            : base(VehicleDefaults.Current(DateTime.Now, 5m), color, brand, model) { }
     }
 }

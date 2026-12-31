@@ -1,38 +1,40 @@
-﻿using Best_Practices.Models;
+using Best_Practices.Models;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace Best_Practices.ModelBuilders
 {
-    public class CarBuilder
+    public sealed class CarBuilder
     {
-        public string Brand = "Ford";
-        public string Model = "Mustang";
-        public string Color = "Red";
+        private readonly Func<DateTime> _clock;
+        private string _brand;
+        private string _model;
+        private string _color;
+
+        public CarBuilder(Func<DateTime> clock) => _clock = clock;
 
         public CarBuilder SetBrand(string brand)
         {
-            Brand = brand;
+            _brand = brand;
             return this;
         }
 
         public CarBuilder SetModel(string model)
         {
-            Model = model;
+            _model = model;
             return this;
         }
 
         public CarBuilder SetColor(string color)
         {
-            Color = color;
+            _color = color;
             return this;
         }
-        
+
         public Car Build()
         {
-            return new Car(Color, Brand, Model);
+            // Consultar el reloj en cada alta conserva el año histórico de los demás autos.
+            var defaults = VehicleDefaults.Current(_clock());
+            return new Car(defaults, _color, _brand, _model);
         }
     }
 }

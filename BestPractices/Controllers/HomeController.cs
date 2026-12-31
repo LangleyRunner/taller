@@ -1,119 +1,101 @@
-﻿using Best_Practices.Infraestructure.Factories;
-using Best_Practices.Infraestructure.Singletons;
+using Best_Practices.Infraestructure.Factories;
 using Best_Practices.Models;
 using Best_Practices.Repositories;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace Best_Practices.Controllers
 {
+    // Todos los formularios que modifican estado requieren un token válido.
+    [AutoValidateAntiforgeryToken]
     public class HomeController : Controller
     {
-        private readonly ILogger<HomeController> _logger;
+        private readonly IVehicleRepository _repository;
+        private readonly VehicleCatalog _catalog;
 
-        private readonly IVehicleRepository _vehicleRepository;
-
-        public HomeController(IVehicleRepository vehicleRepository, ILogger<HomeController> logger)
+        public HomeController(IVehicleRepository repository, VehicleCatalog catalog)
         {
-            _vehicleRepository = vehicleRepository;
-            _logger = logger;
+            _repository = repository;
+            _catalog = catalog;
         }
 
+        [HttpGet]
         public IActionResult Index()
         {
-            var model = new HomeViewModel();
-            model.Vehicles = VehicleCollection.Instance.Vehicles;
-            string error = Request.Query.ContainsKey("error") ? Request.Query["error"].ToString() : null;
-            ViewBag.ErrorMessage = error;
-
-            return View(model);
+            // El listado y las altas siempre usan el mismo origen de datos.
+            return View(new HomeViewModel
+            {
+                Vehicles = _repository.GetVehicles(),
+                Models = _catalog.Keys
+            });
         }
 
-        [HttpGet]
-        public IActionResult AddMustang()
+        [HttpPost]
+        public IActionResult Add(string key)
         {
-            var factory = new FordMustangCreator();
-            var vehicle = factory.Create();
-            _vehicleRepository.AddVehicle(vehicle);
-            return Redirect("/");
+            var creator = _catalog.Find(key);
+            if (creator == null)
+                return Reject("Modelo desconocido.");
+
+            _repository.AddVehicle(creator.Create());
+            return RedirectToAction(nameof(Index));
         }
 
-        [HttpGet]
-        public IActionResult AddExplorer()
+        [HttpPost]
+        public IActionResult StartEngine(string id) => Change(id, v => v.StartEngine());
+
+        [HttpPost]
+        public IActionResult StopEngine(string id) => Change(id, v => v.StopEngine());
+
+        [HttpPost]
+        public IActionResult AddGas(string id) => Change(id, v => v.AddGas());
+
+        [HttpPost]
+        public IActionResult Delete(string id)
         {
-            var factory = new FordExplorerCreator();
-            var vehicle = factory.Create();
-            _vehicleRepository.AddVehicle(vehicle);
-            return Redirect("/");
+            if (!Guid.TryParse(id, out var vehicleId))
+                return Reject("Identificador inválido.");
+            if (!_repository.Delete(vehicleId))
+                return Reject("Vehículo no encontrado.");
+            return RedirectToAction(nameof(Index));
         }
 
-        [HttpGet]
-        public IActionResult StartEngine(string id)
+        private IActionResult Change(string id, Action<Vehicle> operation)
         {
+            if (!Guid.TryParse(id, out var vehicleId))
+                return Reject("Identificador inválido.");
+
+            var vehicle = _repository.Find(vehicleId);
+            if (vehicle == null)
+                return Reject("Vehículo no encontrado.");
+
+            // Solo las reglas del vehículo generan mensajes destinados al usuario.
             try
             {
-                var vehicle = _vehicleRepository.Find(id);
-                vehicle.StartEngine();
-                return Redirect("/");
+                operation(vehicle);
             }
-            catch(Exception ex)
+            catch (InvalidOperationException rule)
             {
-                ViewBag.ErrorMessage = ex.Message;
-                return Redirect($"/?error={ex.Message}");
+                return Reject(rule.Message);
             }
-          
+
+            if (!_repository.Update(vehicle))
+                return Reject("El vehículo cambió o fue eliminado. Revisa la lista.");
+            return RedirectToAction(nameof(Index));
         }
 
-        [HttpGet]
-        public IActionResult AddGas(string id)
+        private IActionResult Reject(string message)
         {
-
-            try
-            {
-                var vehicle = _vehicleRepository.Find(id);
-                vehicle.AddGas();
-                return Redirect("/");
-            }
-            catch (Exception ex)
-            {
-                ViewBag.ErrorMessage = ex.Message;
-                return Redirect($"/?error={ex.Message}");
-            }
+            // TempData conserva el aviso durante una redirección sin exponerlo en la URL.
+            TempData["Error"] = message;
+            return RedirectToAction(nameof(Index));
         }
 
-        [HttpGet]
-        public IActionResult StopEngine(string id)
-        {
-            try
-            {
-                var vehicle = _vehicleRepository.Find(id);
-                vehicle.StopEngine();
-                return Redirect("/");
-            }
-            catch(Exception ex)
-            {
-                ViewBag.ErrorMessage = ex.Message;
-                return Redirect($"/?error={ex.Message}");
-            }
-           
-           
-        }
-
-
-        public IActionResult Privacy()
-        {
-            return View();
-        }
+        public IActionResult Privacy() => View();
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
-        {
-            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-        }
+            => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
     }
 }

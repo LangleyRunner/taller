@@ -1,86 +1,62 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using System;
 
 namespace Best_Practices.Models
 {
     public abstract class Vehicle : IVehicle
     {
-        #region Private properties
-        private bool _isEngineOn { get; set; }
-        #endregion
+        private bool _isEngineOn;
+        public Guid ID { get; } = Guid.NewGuid();
+        public abstract int Tires { get; }
+        public string Brand { get; }
+        public string Model { get; }
+        public string Color { get; }
+        public decimal Gas { get; private set; }
+        public int Year => Defaults.Year;
+        public decimal FuelLimit => Defaults.FuelLimit;
+        protected VehicleDefaults Defaults { get; }
+        internal long Revision { get; set; }
 
-        #region Properties
-        public readonly Guid ID;
-        public virtual int Tires { get; set; }
-        public string Color { get; set; }
-        public string Brand { get; set; }
-        public string Model { get; set; }
-        public double Gas { get; set; }
-        public double FuelLimit { get; set; }
-
-        #endregion
-
-        #region Constructors
-
-        public Vehicle(string color, string brand, string model, double fuelLimit = 10)
+        protected Vehicle(VehicleDefaults defaults, string color, string brand, string model)
         {
-            ID = Guid.NewGuid();
-            Color = color;
-            Brand = brand;
-            Model = model;
-            FuelLimit = fuelLimit;
+            Defaults = defaults ?? throw new ArgumentNullException(nameof(defaults));
+            if (string.IsNullOrWhiteSpace(brand) || string.IsNullOrWhiteSpace(model)
+                || string.IsNullOrWhiteSpace(color))
+                throw new ArgumentException("Indique marca, modelo y color.");
+            Brand = brand.Trim();
+            Model = model.Trim();
+            Color = color.Trim();
         }
 
-        #endregion
+        // Los campos de referencia son inmutables. Si se añaden colecciones
+        // mutables, habrá que copiarlas aquí para mantener aislado el repositorio.
+        internal Vehicle Copy() => (Vehicle)MemberwiseClone();
 
-        #region Methods
         public void AddGas()
         {
-            if(Gas <= FuelLimit)
-            {
-                Gas += 0.1;
-            }
-            else
-            {
-                throw new Exception("Gas Full");
-            }
+            // Validar el resultado en décimas exactas evita sobrepasar el tanque.
+            const decimal amount = 0.1m;
+            if (Gas + amount > FuelLimit)
+                throw new InvalidOperationException("El tanque está lleno.");
+            Gas += amount;
         }
+
+        public bool NeedsGas() => Gas <= 0m;
+        public bool IsEngineOn() => _isEngineOn;
+
         public void StartEngine()
         {
             if (_isEngineOn)
-            {
-                throw new Exception("Engine is already on");
-            }
+                throw new InvalidOperationException("El motor ya está encendido.");
             if (NeedsGas())
-            {
-                throw new Exception("No enoguht gas. You need to go to Gas Station");
-            }
+                throw new InvalidOperationException("Agrega combustible antes de encender el motor.");
             _isEngineOn = true;
-        }
-
-        public bool NeedsGas()
-        {
-            return !(Gas > 0);
-        }
-
-        public bool IsEngineOn()
-        {
-            return _isEngineOn;
         }
 
         public void StopEngine()
         {
             if (!_isEngineOn)
-            {
-                throw new Exception("Enigne already stopped");
-            }
-
+                throw new InvalidOperationException("El motor ya está apagado.");
             _isEngineOn = false;
         }
-
-        #endregion
-
     }
 }

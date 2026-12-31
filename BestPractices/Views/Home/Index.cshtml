@@ -1,66 +1,73 @@
-﻿@model HomeViewModel;
-
+@model HomeViewModel
 @{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Vehículos";
 }
+<h1 class="h2 mt-4">Vehículos Ford</h1>
+<p class="text-muted">Los vehículos se guardan en memoria hasta que se reinicie la aplicación.</p>
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://docs.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-    @if(!string.IsNullOrEmpty(ViewBag.ErrorMessage)) {
-        @ViewBag.ErrorMessage
+@* Cada opción procede del catálogo registrado en el servidor. *@
+<div class="d-flex flex-wrap mb-3">
+    @foreach (var key in Model.Models)
+    {
+        <form method="post" asp-action="Add" class="mr-2 mb-2">
+            <button type="submit" name="key" value="@key" class="btn btn-primary">Agregar @key</button>
+        </form>
     }
-    <table class="table">
-        <thead>
-        <th>Id</th>
-        <th>Tipo</th>
-        <th>Marca</th>
-        <th>Modelo</th>
-        <th>Color</th>
-        <th>Gallons</th>
-        <th>Status</th>
-        <th>Actions</th>
-        </thead>
-        @foreach (var vehicle in Model.Vehicles)
-        {
-    <tr>
-        <td>
-            @vehicle.ID
-        </td>
-        <td>
-            @(vehicle.GetType().Name)
-        </td>
-        <td>
-            @vehicle.Brand
-        </td>
-        <td>
-            @vehicle.Model
-        </td>
-        <td>
-            @vehicle.Color
-        </td>
-        <td>
-            @vehicle.Gas.ToString("N1")
-        </td>
-        <td>
-            @(vehicle.IsEngineOn() ? "Encendido": "Apagado")
-        </td>
-        <td>
-            @if (vehicle.IsEngineOn())
-            {
-                <a href="/Home/StopEngine?id=@vehicle.ID">Stop Engine</a> }
-            else
-            {
-                <a href="/Home/StartEngine?id=@vehicle.ID">Start Engine</a>
-            }
-
-            <a href="/Home/AddGas?id=@vehicle.ID">LLenar tanque</a>
-
-        </td>
-    </tr>
-        }
-    </table>
-
-    <a href="/Home/AddMustang">Add Mustang</a>
-    <a href="/Home/AddExplorer">Add Explorer</a>
 </div>
+@if (TempData["Error"] is string message)
+{
+    <div class="alert alert-warning" role="alert">@message</div>
+}
+@if (Model.Vehicles.Count == 0)
+{
+    <p class="border rounded p-4 text-center">Agrega un modelo para comenzar.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead class="thead-light">
+                <tr>
+                    <th scope="col">Vehículo</th>
+                    <th scope="col">Año</th>
+                    <th scope="col">Color</th>
+                    <th scope="col">Galones</th>
+                    <th scope="col">Motor</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var vehicle in Model.Vehicles)
+            {
+                var running = vehicle.IsEngineOn();
+                var engineAction = running ? "StopEngine" : "StartEngine";
+                <tr>
+                    <th scope="row">
+                        @vehicle.Brand @vehicle.Model
+                        <small class="d-block text-muted font-weight-normal">@vehicle.ID</small>
+                    </th>
+                    <td>@vehicle.Year</td>
+                    <td>@vehicle.Color</td>
+                    <td>@vehicle.Gas.ToString("F1") / @vehicle.FuelLimit</td>
+                    <td>@(running ? "Encendido" : "Apagado")</td>
+                    <td>
+                        <form method="post" asp-action="@engineAction" class="d-inline">
+                            <input type="hidden" name="id" value="@vehicle.ID" />
+                            <button class="btn btn-sm btn-outline-primary">@(running ? "Apagar" : "Encender")</button>
+                        </form>
+                        <form method="post" asp-action="AddGas" class="d-inline">
+                            <input type="hidden" name="id" value="@vehicle.ID" />
+                            <button class="btn btn-sm btn-outline-secondary">Cargar 0,1 gal</button>
+                        </form>
+                        <form method="post" asp-action="Delete" class="d-inline"
+                              onsubmit="return confirm('¿Eliminar este vehículo?')">
+                            <input type="hidden" name="id" value="@vehicle.ID" />
+                            <button class="btn btn-sm btn-outline-danger">Eliminar</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

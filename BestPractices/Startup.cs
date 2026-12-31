@@ -1,7 +1,8 @@
 using Best_Practices.Infraestructure.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.HttpsPolicy;
+using Microsoft.AspNetCore.DataProtection;
+using System.IO;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -25,6 +26,13 @@ namespace Best_Practices
         public void ConfigureServices(IServiceCollection services)
         {
             var dependencyInjection = new ServicesConfiguration();
+            // El lanzador local puede aislar las claves de los formularios fuera del repositorio.
+            var keyPath = Configuration["Workshop:KeyPath"];
+            if (!string.IsNullOrWhiteSpace(keyPath))
+                services.AddDataProtection()
+                    .PersistKeysToFileSystem(new DirectoryInfo(keyPath))
+                    .ProtectKeysWithDpapi();
+
             services.AddControllersWithViews();
             dependencyInjection.ConfigureServices(services);
 
